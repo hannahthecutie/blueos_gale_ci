@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Skip huge non-target device/prebuilts repos before repo sync -->
+  <remove-project name="platform/cts" optional="true" />
+  <remove-project name="device/google/cuttlefish_prebuilts" optional="true" />
+  <remove-project name="device/google/cuttlefish_vmm" optional="true" />
+  <remove-project name="device/google/trout" optional="true" />
+  <remove-project name="device/google/sdv" optional="true" />
+  <remove-project name="device/google/sdv_display_safety" optional="true" />
+  <remove-project name="platform/tools/tradefederation/prebuilts" optional="true" />
+  <remove-project name="kernel/prebuilts/common-modules/trusty/6.6/arm64" optional="true" />
+  <remove-project name="kernel/prebuilts/common-modules/trusty/6.12/arm64" optional="true" />
+</manifest>
