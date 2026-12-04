@@ -177,7 +177,7 @@ jobs:
           EOF
           fi
 
-          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          repo sync -c -j12 --force-sync --no-clone-bundle --no-tags --optimized-fetch
           df -h /
 
           if [ "${{ github.event.inputs.use_pinned_lineage }}" = "true" ]; then
