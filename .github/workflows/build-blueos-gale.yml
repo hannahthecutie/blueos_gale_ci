@@ -1,0 +1,265 @@
+name: Build BlueOS 0.9.0 (gale)
+
+permissions:
+  contents: write
+  actions: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_target:
+        description: "Make/Ninja target(s) (e.g. 'bootimage vendorbootimage dtboimage', 'vendorimage vendordlkmimage odmdlkmimage', 'systemimage systemextimage productimage systemdlkmimage', or 'bacon')"
+        required: true
+        default: "bootimage vendorbootimage dtboimage"
+        type: string
+      precheck_targets:
+        description: "Optional space-separated targets built first before build_target"
+        required: false
+        default: ""
+        type: string
+      build_type:
+        description: "Build variant"
+        required: true
+        default: "userdebug"
+        type: choice
+        options:
+          - "userdebug"
+          - "user"
+          - "eng"
+      blueos_ref:
+        description: "m89wppy/BlueOS branch or tag (e.g. 0.9.0 or refs/tags/v0.9.0)"
+        required: true
+        default: "0.9.0"
+        type: string
+      use_pinned_lineage:
+        description: "Pin patched LineageOS projects to vendor/blueos/manifests/blueos-pinned.xml"
+        required: true
+        default: true
+        type: boolean
+      include_gapps:
+        description: "Include MindTheGapps (vendor/gapps)"
+        required: true
+        default: false
+        type: boolean
+      with_dexpreopt:
+        description: "Enable dexpreopt (false saves disk space and build time)"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  build:
+    name: Build BlueOS ${{ github.event.inputs.blueos_ref }} for gale
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout CI repo
+        uses: actions/checkout@v4
+
+      - name: Print runner CPU and memory info
+        run: |
+          lscpu | grep -E "Model name|CPU\(s\)|MHz" || true
+          free -h
+
+      - name: Free runner disk space
+        run: |
+          df -h
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/* \
+            /opt/az \
+            /opt/microsoft \
+            /usr/share/az_* \
+            /usr/share/swift \
+            /usr/share/miniconda \
+            /usr/lib/jvm \
+            /usr/lib/google-cloud-sdk \
+            /usr/lib/mono \
+            /usr/local/lib/node_modules \
+            /usr/local/aws-cli \
+            /usr/local/share/boost \
+            /usr/local/share/powershell \
+            /usr/local/share/chromium \
+            /usr/local/share/vcpkg \
+            /usr/local/share/phantomjs* \
+            /usr/local/share/edge_driver \
+            /usr/local/share/chromedriver \
+            /usr/local/share/gecko_driver \
+            /usr/local/.ghcup \
+            /usr/local/sqlpackage \
+            /usr/share/gradle* \
+            /usr/share/apache-maven* \
+            /usr/share/rust \
+            /usr/share/doc/* \
+            /usr/share/man/* \
+            /usr/share/info/* \
+            /var/lib/snapd \
+            /snap \
+            /usr/local/julia* || true
+          sudo docker system prune -af || true
+          sudo apt-get clean
+          sudo rm -rf /var/cache/apt/archives/* || true
+          sudo mkdir -p /home/runner/blueos
+          sudo chown -R "$(id -u):$(id -g)" /home/runner/blueos
+          df -h
+
+      - name: Configure 8G swapfile to prevent Soong/LLD OOM
+        run: |
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo sysctl -w vm.swappiness=20 || true
+          free -h
+          df -h /
+
+      - name: Install Android build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
+            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush \
+            rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          git lfs install
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo apt-get clean
+          mkdir -p ~/bin
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "${{ github.actor }}"
+          git config --global user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git config --global color.ui false
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-blueos-gale-${{ github.run_id }}
+          restore-keys: |
+            ccache-blueos-gale-
+
+      - name: Sync LineageOS 24.0, gale trees, and BlueOS
+        run: |
+          cd /home/runner/blueos
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 --git-lfs
+          mkdir -p .repo/local_manifests
+          cp "${{ github.workspace }}/local_manifests/gale.xml" .repo/local_manifests/gale.xml
+
+          cat <<EOF > .repo/local_manifests/blueos.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remote name="blueos" fetch="https://github.com/m89wppy" />
+            <project path="vendor/blueos" name="BlueOS" remote="blueos" revision="${{ github.event.inputs.blueos_ref }}" clone-depth="1" />
+          </manifest>
+          EOF
+
+          if [ "${{ github.event.inputs.include_gapps }}" = "true" ]; then
+            cat <<'EOF' > .repo/local_manifests/gapps.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <project name="MindTheGapps/vendor_gapps" path="vendor/gapps" remote="github" revision="cinnamonbun" clone-depth="1" />
+          </manifest>
+          EOF
+          fi
+
+          repo sync -c -j12 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+
+          if [ "${{ github.event.inputs.use_pinned_lineage }}" = "true" ]; then
+            python3 "${{ github.workspace }}/scripts/sync_pinned.py" /home/runner/blueos
+          fi
+
+          mkdir -p vendor/extra
+          grep -q 'vendor/blueos/config/blueos.mk' vendor/extra/product.mk 2>/dev/null || \
+            echo '$(call inherit-product, vendor/blueos/config/blueos.mk)' >> vendor/extra/product.mk
+
+      - name: Build BlueOS for gale (${{ github.event.inputs.build_target }})
+        timeout-minutes: 330
+        env:
+          PRECHECK_TARGETS: ${{ github.event.inputs.precheck_targets }}
+          BUILD_TARGET: ${{ github.event.inputs.build_target }}
+          BUILD_TYPE: ${{ github.event.inputs.build_type }}
+          WITH_DEXPREOPT_FLAG: ${{ github.event.inputs.with_dexpreopt }}
+          BUILD_USERNAME: ${{ github.actor }}
+        run: |
+          chmod +x "${{ github.workspace }}/scripts/build.sh"
+          bash "${{ github.workspace }}/scripts/build.sh" /home/runner/blueos
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-blueos-gale-${{ github.run_id }}
+
+      - name: Upload error.log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error-log-${{ github.run_id }}
+          path: /home/runner/blueos/out/error.log
+          if-no-files-found: ignore
+
+      - name: Prepare release artifacts
+        if: success()
+        id: artifacts
+        env:
+          RAW_TARGET: ${{ github.event.inputs.build_target }}
+        run: |
+          mkdir -p /home/runner/blueos/release_out
+          OUT_DIR="/home/runner/blueos/out/target/product/gale"
+          for f in \
+            "$OUT_DIR"/BlueOS-*.zip \
+            "$OUT_DIR"/lineage-*.zip \
+            "$OUT_DIR"/boot.img \
+            "$OUT_DIR"/vendor_boot.img \
+            "$OUT_DIR"/dtbo.img \
+            "$OUT_DIR"/vbmeta*.img \
+            "$OUT_DIR"/vendor.img \
+            "$OUT_DIR"/vendor_dlkm.img \
+            "$OUT_DIR"/odm_dlkm.img \
+            "$OUT_DIR"/system.img \
+            "$OUT_DIR"/system_ext.img \
+            "$OUT_DIR"/product.img \
+            "$OUT_DIR"/system_dlkm.img; do
+            if [ -f "$f" ]; then
+              mv -v "$f" /home/runner/blueos/release_out/
+            fi
+          done
+          for f in /home/runner/blueos/release_out/*.img; do
+            if [ -f "$f" ] && [ "$(stat -c%s "$f")" -gt 2000000000 ]; then
+              echo "Compressing $(basename "$f") (>2GB) for GitHub Release asset limit..."
+              gzip -1 "$f"
+            fi
+          done
+          TAG_TARGET="$(printf '%s' "$RAW_TARGET" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//' | cut -c1-40)"
+          echo "tag_target=${TAG_TARGET:-custom}" >> "$GITHUB_OUTPUT"
+          if [ -n "$(ls -A /home/runner/blueos/release_out 2>/dev/null)" ]; then
+            echo "has_files=true" >> "$GITHUB_OUTPUT"
+            ls -lh /home/runner/blueos/release_out
+          else
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
+            echo "No release images/zips produced."
+          fi
+
+      - name: Publish GitHub Release
+        if: success() && steps.artifacts.outputs.has_files == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gale-${{ steps.artifacts.outputs.tag_target }}-${{ github.run_id }}
+          name: "BlueOS ${{ github.event.inputs.blueos_ref }} gale (${{ steps.artifacts.outputs.tag_target }} #${{ github.run_number }})"
+          prerelease: true
+          files: /home/runner/blueos/release_out/*
