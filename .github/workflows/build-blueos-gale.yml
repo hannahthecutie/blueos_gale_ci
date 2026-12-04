@@ -155,7 +155,7 @@ jobs:
       - name: Sync LineageOS 24.0, gale trees, and BlueOS
         run: |
           cd /home/runner/blueos
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 -g default,-darwin,-cts,-qcom,-swcar,-tradefed --depth=1 --git-lfs
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 -g default,-darwin,-cts,-qcom,-swcar --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp "${{ github.workspace }}/local_manifests/gale.xml" .repo/local_manifests/gale.xml
           cp "${{ github.workspace }}/local_manifests/prune.xml" .repo/local_manifests/prune.xml
