@@ -10,6 +10,9 @@ WITH_DEXPREOPT_FLAG="${WITH_DEXPREOPT_FLAG:-false}"
 
 cd "$ROM_DIR"
 
+echo "==> Applying BlueOS patches before pruning .repo..."
+bash vendor/blueos/scripts/apply-patches.sh
+
 echo "==> Capturing pinned manifest snapshot before pruning .repo..."
 if [[ -f .repo/repo/repo ]]; then
     python3 .repo/repo/repo manifest -o .build-manifest-snapshot.xml -r
@@ -59,9 +62,6 @@ if [[ "$WITH_DEXPREOPT_FLAG" == "false" ]]; then
     export WITH_DEXPREOPT=false
 fi
 
-echo "==> Applying BlueOS patches..."
-bash vendor/blueos/scripts/apply-patches.sh
-
 JOBS="$(nproc --all)"
 free -h || true
 
@@ -72,7 +72,7 @@ set -e
 lunch "lineage_gale-${BUILD_TYPE}"
 
 run_mka() {
-    m -j"${JOBS}" "$@" 2>&1 | python3 -u "${SCRIPT_DIR}/filter_mka_log.py"
+    m -j"${JOBS}" "$@"
 }
 
 if [[ -n "$PRECHECK_TARGETS" ]]; then
