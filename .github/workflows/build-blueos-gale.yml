@@ -111,9 +111,9 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" /home/runner/blueos
           df -h
 
-      - name: Configure 8G swapfile to prevent Soong/LLD OOM
+      - name: Configure 5G swapfile to prevent Soong/LLD OOM
         run: |
-          sudo fallocate -l 8G /swapfile
+          sudo fallocate -l 5G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
@@ -155,9 +155,10 @@ jobs:
       - name: Sync LineageOS 24.0, gale trees, and BlueOS
         run: |
           cd /home/runner/blueos
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 --git-lfs
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 -g default,-darwin,-cts,-qcom,-swcar,-tradefed --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp "${{ github.workspace }}/local_manifests/gale.xml" .repo/local_manifests/gale.xml
+          cp "${{ github.workspace }}/local_manifests/prune.xml" .repo/local_manifests/prune.xml
 
           cat <<EOF > .repo/local_manifests/blueos.xml
           <?xml version="1.0" encoding="UTF-8"?>
@@ -176,7 +177,8 @@ jobs:
           EOF
           fi
 
-          repo sync -c -j12 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          df -h /
 
           if [ "${{ github.event.inputs.use_pinned_lineage }}" = "true" ]; then
             python3 "${{ github.workspace }}/scripts/sync_pinned.py" /home/runner/blueos
@@ -185,6 +187,10 @@ jobs:
           mkdir -p vendor/extra
           grep -q 'vendor/blueos/config/blueos.mk' vendor/extra/product.mk 2>/dev/null || \
             echo '$(call inherit-product, vendor/blueos/config/blueos.mk)' >> vendor/extra/product.mk
+
+      - name: Print disk usage on failure
+        if: failure()
+        run: df -h /
 
       - name: Build BlueOS for gale (${{ github.event.inputs.build_target }})
         timeout-minutes: 330
