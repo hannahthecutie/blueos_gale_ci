@@ -177,7 +177,19 @@ jobs:
           EOF
           fi
 
-          repo sync -c -j12 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          for attempt in 1 2 3; do
+            jobs=2
+            [ "$attempt" -eq 1 ] && jobs=4
+            if repo sync -c -j"$jobs" --force-sync --no-clone-bundle --no-tags --optimized-fetch; then
+              break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "repo sync failed after 3 attempts"
+                exit 1
+                fi
+                echo "repo sync attempt $attempt failed, retrying in 30s..."
+                sleep 30
+                done
           df -h /
 
           if [ "${{ github.event.inputs.use_pinned_lineage }}" = "true" ]; then
