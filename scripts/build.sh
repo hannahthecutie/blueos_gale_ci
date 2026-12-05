@@ -55,18 +55,19 @@ set +e
 source build/envsetup.sh
 set -e
 rm -rf out-kernel/xiaomi_gale/.repo
+echo "==> Capturing pinned manifest snapshot before pruning .repo..."
+if [[ -f .repo/repo/repo ]]; then
+  python3 .repo/repo/repo manifest -o .build-manifest-snapshot.xml -r
+else
+repo manifest -o .build-manifest-snapshot.xml -r
+fi
+rm -rf .repo/projects .repo/project-objects .repo/manifests .repo/manifests.git .repo/local_manifests .repo/manifest.xml
 set +o pipefail
 breakfast "gale" "${BUILD_TYPE}"
 set -o pipefail
-echo "==> Capturing pinned manifest snapshot before pruning .repo..."
-if [[ -f .repo/repo/repo ]]; then
-    python3 .repo/repo/repo manifest -o .build-manifest-snapshot.xml -r
-else
-    repo manifest -o .build-manifest-snapshot.xml -r
-fi
 
 echo "==> Pruning .repo and non-Linux/unused directories to maximize runner disk space..."
-rm -rf .repo
+rm -rf out-kernel .repo
 mkdir -p .repo/repo
 cat > .repo/repo/repo << 'PY'
 #!/usr/bin/env python3
