@@ -69,7 +69,7 @@ set +u
 set +e
 source build/envsetup.sh
 set -e
-lunch "lineage_gale-${BUILD_TYPE}"
+breakfast "gale" "${BUILD_TYPE}"
 
 run_mka() {
     m -j"${JOBS}" "$@"
