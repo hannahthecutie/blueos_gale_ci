@@ -88,7 +88,9 @@ chmod +x .repo/repo/repo
 run_mka() {
     m -j"${JOBS}" "$@"
 }
-grep -rlE '"cts_defaults"|"tradefed_defaults"|"mts-target-sdk-version-current"' --include='Android.bp' packages/ tools/ test/ 2>/dev/null | xargs -r rm -f
+rm -rf tools/tradefederation
+find packages/modules -type d \( -name cts -o -name mcts -o -name mts \) -path '*/tests/*' -prune -exec rm -rf {} +
+grep -rlE '"cts_defaults"|"cts_support_defaults"|"tradefed_defaults"|"tradefed_errorprone_defaults"|"mts-target-sdk-version-current"' --include='Android.bp' packages/ tools/ test/ 2>/dev/null | xargs -r rm -f
 
 if [[ -n "$PRECHECK_TARGETS" ]]; then
     echo "==> Building precheck targets first: ${PRECHECK_TARGETS} with -j${JOBS}"
