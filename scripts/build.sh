@@ -54,7 +54,6 @@ set +u
 set +e
 source build/envsetup.sh
 set -e
-rm -rf out-kernel/xiaomi_gale/.repo
 echo "==> Capturing pinned manifest snapshot before pruning .repo..."
 if [[ -f .repo/repo/repo ]]; then
   python3 .repo/repo/repo manifest -o .build-manifest-snapshot.xml -r
@@ -62,6 +61,17 @@ else
 repo manifest -o .build-manifest-snapshot.xml -r
 fi
 rm -rf .repo/projects .repo/project-objects .repo/manifests .repo/manifests.git .repo/local_manifests .repo/manifest.xml
+echo "==> Shallow-syncing kernel sources to out-kernel/xiaomi_gale..."
+rm -rf out-kernel/xiaomi_gale
+mkdir -p out-kernel/xiaomi_gale/.repo
+cp -r .repo/repo out-kernel/xiaomi_gale/.repo/repo
+touch out-kernel/xiaomi_gale/.out-dir
+pushd out-kernel/xiaomi_gale >/dev/null
+python3 .repo/repo/repo init -u https://github.com/LineageOS/android_kernel_xiaomi_gale_manifest.git -b lineage-24.0 --depth=1 --no-clone-bundle
+python3 .repo/repo/repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+popd >/dev/null
+rm -rf out-kernel/xiaomi_gale/.repo
+export SKIP_KERNEL_SYNC=true
 set +o pipefail
 breakfast "gale" "${BUILD_TYPE}"
 set -o pipefail
