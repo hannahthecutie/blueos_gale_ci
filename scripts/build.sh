@@ -55,7 +55,9 @@ set +e
 source build/envsetup.sh
 set -e
 rm -rf out-kernel/xiaomi_gale/.repo
+set +o pipefail
 breakfast "gale" "${BUILD_TYPE}"
+set -o pipefail
 echo "==> Capturing pinned manifest snapshot before pruning .repo..."
 if [[ -f .repo/repo/repo ]]; then
     python3 .repo/repo/repo manifest -o .build-manifest-snapshot.xml -r
