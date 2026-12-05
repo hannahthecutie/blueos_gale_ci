@@ -69,6 +69,7 @@ set +u
 set +e
 source build/envsetup.sh
 set -e
+rm -rf out-kernel/xiaomi_gale/.repo
 breakfast "gale" "${BUILD_TYPE}"
 
 run_mka() {
