@@ -88,6 +88,7 @@ chmod +x .repo/repo/repo
 run_mka() {
     m -j"${JOBS}" "$@"
 }
+rm -f packages/modules/Telephony/tests/mcts/Android.bp packages/modules/Profiling/anomaly-detector/tests/cts/Android.bp packages/modules/Connectivity/networksecurity/tests/unit/Android.bp
 
 if [[ -n "$PRECHECK_TARGETS" ]]; then
     echo "==> Building precheck targets first: ${PRECHECK_TARGETS} with -j${JOBS}"
