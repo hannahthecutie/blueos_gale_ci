@@ -13,22 +13,7 @@ cd "$ROM_DIR"
 echo "==> Applying BlueOS patches before pruning .repo..."
 bash vendor/blueos/scripts/apply-patches.sh
 
-echo "==> Capturing pinned manifest snapshot before pruning .repo..."
-if [[ -f .repo/repo/repo ]]; then
-    python3 .repo/repo/repo manifest -o .build-manifest-snapshot.xml -r
-else
-    repo manifest -o .build-manifest-snapshot.xml -r
-fi
 
-echo "==> Pruning .repo and non-Linux/unused directories to maximize runner disk space..."
-rm -rf .repo
-mkdir -p .repo/repo
-cat > .repo/repo/repo << 'PY'
-#!/usr/bin/env python3
-from pathlib import Path
-print((Path(__file__).resolve().parents[2] / ".build-manifest-snapshot.xml").read_text(), end="")
-PY
-chmod +x .repo/repo/repo
 
 rm -rf \
     prebuilts/*/darwin-x86 \
@@ -71,7 +56,22 @@ source build/envsetup.sh
 set -e
 rm -rf out-kernel/xiaomi_gale/.repo
 breakfast "gale" "${BUILD_TYPE}"
+echo "==> Capturing pinned manifest snapshot before pruning .repo..."
+if [[ -f .repo/repo/repo ]]; then
+    python3 .repo/repo/repo manifest -o .build-manifest-snapshot.xml -r
+else
+    repo manifest -o .build-manifest-snapshot.xml -r
+fi
 
+echo "==> Pruning .repo and non-Linux/unused directories to maximize runner disk space..."
+rm -rf .repo
+mkdir -p .repo/repo
+cat > .repo/repo/repo << 'PY'
+#!/usr/bin/env python3
+from pathlib import Path
+print((Path(__file__).resolve().parents[2] / ".build-manifest-snapshot.xml").read_text(), end="")
+PY
+chmod +x .repo/repo/repo
 run_mka() {
     m -j"${JOBS}" "$@"
 }
