@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
-  <project path="device/xiaomi/gale" name="hannahthecutie/android_device_xiaomi_gale" remote="github" revision="lineage-24.0" />
+  <project path="device/xiaomi/gale" name="LineageOS/android_device_xiaomi_gale" remote="github" revision="lineage-24.0" />
   <project path="device/xiaomi/gale-kernels" name="hannahthecutie/android_device_xiaomi_gale-kernels" remote="github" revision="lineage-24.0" />
   <project path="vendor/xiaomi/gale" name="hannahthecutie/proprietary_vendor_xiaomi_gale" remote="github" revision="lineage-24.0" />
 
